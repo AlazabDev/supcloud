@@ -1,0 +1,57 @@
+# Environment & secrets
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.eggs/
+# Test & tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# Legacy data — never commit databases
+*.db
+*.sqlite
+*.sqlite3
+legacy/
+# OS
+.DS_Store
+Thumbs.db
+# IDE
+.idea/
+.vscode/
+*.swp
+# Runtime
+*.pid
+*.sock
+# ============================================================
+# SupCloud production exclusions
+# Secrets
+.env.*
+# Python runtime
+*.pyo
+.cache/
+# Runtime / process files
+*.log
+# Backups
+backup/
+*.dump
+*.bak
+*.backup
+# Local databases
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+# Temporary archives
+*.zip
+# OS / editor

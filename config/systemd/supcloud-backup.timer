@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup SupCloud database daily
+
+[Timer]
+OnCalendar=*-*-* 02:40:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=supcloud-backup.service
+
+[Install]
+WantedBy=timers.target

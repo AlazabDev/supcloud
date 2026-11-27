@@ -1,0 +1,18 @@
+[Unit]
+Description=Backup SupCloud PostgreSQL database
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=supcloud
+Group=supcloud
+Environment=SUPCLOUD_ENV_FILE=/etc/supcloud/supcloud.env
+Environment=SUPCLOUD_BACKUP_DIR=/var/backups/supcloud
+Environment=SUPCLOUD_BACKUP_RETENTION_DAYS=14
+ExecStart=/var/www/apps/supcloud/scripts/backup_postgres.sh
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/supcloud

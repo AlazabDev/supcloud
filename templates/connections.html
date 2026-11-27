@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}حسابات Supabase | {{ app_name }}{% endblock %}
+{% block body %}
+<header class="topbar"><div><div class="eyebrow">MULTI-ACCOUNT CONTROL</div><h1>حسابات Supabase</h1><p>اتصال واحد على مستوى الحساب يزامن Organizations وProjects تلقائيًا.</p></div><div class="top-actions"><a class="button accent" href="{{ url_for('add_connection') }}">ربط حساب Supabase</a></div></header>
+<main class="page-shell">{% include "_flash.html" %}
+<section class="kpi-grid">
+  <article class="kpi"><span>Connections</span><strong>{{ fleet.connections }}</strong></article>
+  <article class="kpi"><span>Organizations</span><strong>{{ fleet.organizations }}</strong></article>
+  <article class="kpi ok"><span>Managed Projects</span><strong>{{ fleet.managed_projects }}</strong></article>
+  <article class="kpi"><span>Sync Queue</span><strong>{{ fleet.sync_queued }}</strong><small>{{ fleet.sync_running }} running</small></article>
+  <article class="kpi"><span>Tables</span><strong>{{ fleet.tables }}</strong></article>
+  <article class="kpi danger-soft"><span>Failed Sync / 24h</span><strong>{{ fleet.sync_failed_24h }}</strong></article>
+</section>
+<section class="project-grid">
+{% for c in connections %}
+<article class="project-card connection-card">
+  <div class="project-card-head"><div><span class="state {{ 'ok' if c.last_status == 'ok' else 'pending' }}">{{ c.last_status or 'pending' }}</span><h2><a href="{{ url_for('connection_detail',connection_id=c.id) }}">{{ c.name }}</a></h2><code>{{ c.token_type|upper }} · {{ c.token_mask }}</code></div><div class="health-ring">{{ c.project_count }}</div></div>
+  <div class="project-facts"><div><span>Organizations</span><strong>{{ c.organization_count }}</strong></div><div><span>Projects</span><strong>{{ c.project_count }}</strong></div><div><span>Healthy</span><strong>{{ c.healthy_project_count }}</strong></div><div><span>Last Sync</span><strong>{{ c.last_sync_at or '—' }}</strong></div></div>
+  {% if c.last_error %}<div class="diagnostic-box"><strong>Sync Error</strong><span>{{ c.last_error }}</span></div>{% endif %}
+  <div class="card-footer"><a class="button tiny" href="{{ url_for('connection_detail',connection_id=c.id) }}">فتح</a><form method="post" action="{{ url_for('sync_connection_route',connection_id=c.id) }}" class="js-async-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button tiny primary">Sync Now</button></form></div>
+</article>
+{% else %}<div class="empty">لم يتم ربط أي حساب Supabase حتى الآن.</div>{% endfor %}
+</section>
+<section class="panel"><div class="panel-head"><div><h2>آخر عمليات المزامنة</h2><p>Account discovery وProject inventory jobs.</p></div></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Connection</th><th>Project</th><th>Status</th><th>Attempt</th><th>Requested</th><th>Error</th></tr></thead><tbody>{% for j in sync_jobs %}<tr><td>{{ j.job_type }}</td><td>{{ j.connection_name or '—' }}</td><td>{{ j.account_name or '—' }}</td><td><span class="state {{ j.status }}">{{ j.status }}</span></td><td>{{ j.attempt_count }}/{{ j.max_attempts }}</td><td>{{ j.requested_at }}</td><td>{{ j.error or '—' }}</td></tr>{% else %}<tr><td colspan="7" class="empty">لا توجد Sync Jobs.</td></tr>{% endfor %}</tbody></table></div></section>
+</main>{% endblock %}

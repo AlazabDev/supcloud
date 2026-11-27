@@ -1,0 +1,33 @@
+[Unit]
+Description=SupCloud Control Center Web
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=supcloud
+Group=supcloud
+WorkingDirectory=/var/www/apps/supcloud
+EnvironmentFile=/etc/supcloud/supcloud.env
+ExecStart=/var/www/apps/supcloud/venv/bin/gunicorn --workers 2 --threads 4 --timeout 60 --graceful-timeout 30 --keep-alive 5 --bind 127.0.0.1:8096 --access-logfile - --error-logfile - app:app
+Restart=always
+RestartSec=5
+TimeoutStopSec=35
+KillSignal=SIGTERM
+UMask=0027
+RuntimeDirectory=supcloud
+RuntimeDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/run/supcloud
+
+[Install]
+WantedBy=multi-user.target

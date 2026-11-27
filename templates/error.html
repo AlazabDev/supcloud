@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block title %}خطأ {{ code }} | {{ app_name }}{% endblock %}{% block body %}<main class="narrow-shell"><section class="panel error-page"><strong>{{ code }}</strong><h1>{{ message }}</h1><a class="button primary" href="{{ url_for('dashboard') }}">العودة لغرفة التحكم</a></section></main>{% endblock %}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Evaluate SupCloud 48h and 72h protection alerts
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=supcloud
+Group=supcloud
+WorkingDirectory=/var/www/apps/supcloud
+EnvironmentFile=/etc/supcloud/supcloud.env
+ExecStart=/var/www/apps/supcloud/venv/bin/python -m supcloud.cli evaluate-alerts
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

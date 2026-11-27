@@ -1,0 +1,11 @@
+[Unit]
+Description=Evaluate SupCloud protection alerts hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=420
+Unit=supcloud-alerts.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Evaluate due SupCloud keepalive requests hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=300
+Unit=supcloud-keepalive-enqueue.service
+
+[Install]
+WantedBy=timers.target

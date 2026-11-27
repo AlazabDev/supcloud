@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}غرفة التحكم | {{ app_name }}{% endblock %}
+{% block body %}
+<header class="topbar"><div><div class="eyebrow">SUPABASE FLEET CONTROL PLANE</div><h1>غرفة التحكم</h1><p>إدارة حسابات Supabase والمشاريع والـDatabase Inventory والخدمات، مع إبقاء المراقبة التشغيلية كطبقة Health مستقلة.</p></div><div class="top-actions"><a class="button accent" href="{{ url_for('add_connection') }}">ربط حساب Supabase</a><form method="post" action="{{ url_for('check_all') }}" class="js-async-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button" type="submit">Health Check</button></form></div></header>
+<main class="page-shell">{% include "_flash.html" %}
+<section class="kpi-grid fleet-kpis">
+  <article class="kpi"><span>Supabase Accounts</span><strong>{{ fleet.connections }}</strong><small>اتصالات Management API</small></article>
+  <article class="kpi"><span>Organizations</span><strong>{{ fleet.organizations }}</strong><small>مكتشفة تلقائيًا</small></article>
+  <article class="kpi ok"><span>Managed Projects</span><strong>{{ fleet.managed_projects }}</strong><small>مرتبطة بحسابات Supabase</small></article>
+  <article class="kpi"><span>Database Tables</span><strong>{{ fleet.tables }}</strong><small>{{ fleet.rls_tables }} عليها RLS</small></article>
+  <article class="kpi"><span>RLS Policies</span><strong>{{ fleet.policies }}</strong><small>Inventory فعلي</small></article>
+  <article class="kpi"><span>Edge Functions</span><strong>{{ fleet.edge_functions }}</strong><small>مكتشفة من Management API</small></article>
+  <article class="kpi"><span>Storage Buckets</span><strong>{{ fleet.storage_buckets }}</strong><small>inventory</small></article>
+  <article class="kpi"><span>Unified Logs</span><strong>{{ fleet.project_logs }}</strong><small>retained events</small></article>
+  <article class="kpi warn"><span>Drift / 24h</span><strong>{{ fleet.drift_events_24h }}</strong><small>resource changes</small></article>
+</section>
+
+<section class="panel fleet-panel">
+  <div class="panel-head"><div><h2>Supabase Accounts</h2><p>طبقة الاتصال العليا التي تكتشف Organizations وProjects بدل التسجيل اليدوي.</p></div><a class="text-link" href="{{ url_for('connections') }}">إدارة الحسابات</a></div>
+  <div class="panel" style="margin-bottom:16px">
+<h3>المشروعات المسجلة في SupCloud</h3>
+<strong style="font-size:28px">{{ fleet.total_projects|default(0) }}</strong>
+<p>مشروعات موجودة في قاعدة البيانات، بصرف النظر عن ربط Management API.</p>
+<a href="{{ url_for('projects') }}">عرض جميع المشروعات</a>
+</div>
+<div class="stack-list">{% for c in connections %}<a class="job-row" href="{{ url_for('connection_detail',connection_id=c.id) }}"><div><strong>{{ c.name }}</strong><span>{{ c.organization_count }} Organizations · {{ c.project_count }} Projects</span></div><span class="state {{ 'ok' if c.last_status == 'ok' else 'pending' }}">{{ c.last_status or 'pending' }}</span><small>{{ c.last_sync_at or 'لم تتم المزامنة بعد' }}</small></a>{% else %}<div class="empty">لا يوجد Supabase Account متصل بعد.</div>{% endfor %}</div>
+</section>
+
+<div class="section-divider"><span>Monitoring & Health</span></div>
+<section class="kpi-grid">
+  <article class="kpi"><span>المشاريع</span><strong>{{ metrics.total }}</strong><small>{{ metrics.active }} مفعّل</small></article>
+  <article class="kpi ok"><span>Healthy</span><strong>{{ metrics.safe }}</strong><small>متوسط الصحة {{ metrics.avg_health_score }}%</small></article>
+  <article class="kpi warn"><span>Degraded / Retrying</span><strong>{{ metrics.warning + metrics.retrying }}</strong><small>تحتاج متابعة</small></article>
+  <article class="kpi danger"><span>Critical</span><strong>{{ metrics.critical }}</strong><small>{{ metrics.critical_incidents }} حادث حرج</small></article>
+  <article class="kpi"><span>Queue</span><strong>{{ metrics.queued }}</strong><small>{{ metrics.running }} قيد التنفيذ</small></article>
+  <article class="kpi danger-soft"><span>Open Incidents</span><strong>{{ metrics.open_incidents }}</strong><small>{{ metrics.failed_jobs }} jobs failed / 24h</small></article>
+</section>
+
+<section class="section-grid runtime-grid">
+  <article class="panel runtime-card"><div class="panel-title"><h2>PostgreSQL</h2><span class="status-dot {{ 'ok' if runtime.database.status == 'ok' else 'bad' }}">{{ runtime.database.status }}</span></div><strong>{{ runtime.database.version or 'Unavailable' }}</strong><small>{{ runtime.database.database or '' }} · {{ runtime.database.user or '' }}</small></article>
+  <article class="panel runtime-card"><div class="panel-title"><h2>Worker</h2><span class="status-dot {{ 'ok' if runtime.worker.active == 'active' else 'bad' }}">{{ runtime.worker.active }}</span></div><strong>{{ runtime.worker.sub }}</strong><small>restarts: {{ runtime.worker.restarts or '0' }}</small></article>
+  <article class="panel runtime-card"><div class="panel-title"><h2>Scheduler</h2><span class="status-dot {{ 'ok' if runtime.scheduler.active == 'active' else 'bad' }}">{{ runtime.scheduler.active }}</span></div><strong>{{ runtime.scheduler.sub }}</strong><small>{{ runtime.scheduler.next_run or 'timer information unavailable' }}</small></article>
+  <article class="panel runtime-card"><div class="panel-title"><h2>Backup</h2><span class="status-dot {{ 'ok' if runtime.backup.status == 'ok' else 'bad' }}">{{ runtime.backup.status }}</span></div><strong>{{ runtime.backup.file or 'No backup' }}</strong><small>{% if runtime.backup.created_at %}{{ runtime.backup.created_at }}{% endif %}</small></article>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Project Health Matrix</h2><p>نتيجة آخر دورة كاملة لكل مشروع.</p></div><a class="text-link" href="{{ url_for('projects') }}">كل المشاريع</a></div>
+  <div class="table-wrap"><table><thead><tr><th>المشروع</th><th>الحالة</th><th>Probes</th><th>Latency</th><th>آخر نجاح</th><th>التشخيص</th><th>الفحص القادم</th><th></th></tr></thead><tbody>
+  {% for a in accounts %}<tr><td><a class="project-link" href="{{ url_for('project_detail',account_id=a.id) }}">{{ a.name }}</a><small>{{ a.project_ref or a.project_url }}</small></td><td><span class="state {{ a.protection_state }}">{{ a.protection_state }}</span></td><td>{{ a.probe_summary }} <small>من {{ a.probe_count }}</small></td><td>{{ a.last_keepalive_duration_ms if a.last_keepalive_duration_ms is not none else '—' }}{% if a.last_keepalive_duration_ms is not none %} ms{% endif %}</td><td>{{ a.last_keepalive_success_at or 'لم ينجح بعد' }}</td><td>{% if a.last_failure_category %}<span class="diagnostic">{{ failure_labels.get(a.last_failure_category,a.last_failure_category) }}</span>{% else %}<span class="muted">سليم</span>{% endif %}</td><td>{{ a.next_keepalive_due_at }}</td><td><a class="button tiny" href="{{ url_for('project_detail',account_id=a.id) }}">فتح</a></td></tr>{% else %}<tr><td colspan="8" class="empty">لا توجد مشاريع بعد.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<div class="two-col">
+<section class="panel"><div class="panel-head"><div><h2>Active Incidents</h2><p>حوادث Unified Logs وHealth Probes المفتوحة الآن.</p></div><a class="text-link" href="{{ url_for('incidents') }}">كل الحوادث</a></div><div class="stack-list">{% for i in incidents %}<a class="incident-row {{ i.severity }}" href="{{ url_for('project_detail',account_id=i.account_id) }}"><strong>{{ i.account_name }}</strong><span>{{ failure_labels.get(i.category,i.category) }} · {{ i.details.get('source') if i.origin == 'log' and i.details else (i.probe_name or 'Probe') }}</span><small>{{ i.occurrence_count }} مرة · {{ i.last_detected_at }}</small></a>{% else %}<div class="empty good">لا توجد حوادث مفتوحة.</div>{% endfor %}</div></section>
+<section class="panel"><div class="panel-head"><div><h2>Recent Jobs</h2><p>آخر نشاط للـWorker.</p></div><a class="text-link" href="{{ url_for('jobs') }}">كل المهام</a></div><div class="stack-list">{% for j in jobs %}<div class="job-row"><div><strong>{{ j.account_name }}</strong><span>{{ j.job_type }} · {{ j.trigger_source }}</span></div><span class="state {{ j.status }}">{{ j.status }}</span><small>#{{ j.id }} · attempt {{ j.attempt_count }}/{{ j.max_attempts }}</small></div>{% else %}<div class="empty">لا توجد مهام.</div>{% endfor %}</div></section>
+</div>
+
+<section class="panel"><div class="panel-head"><div><h2>Probe Activity</h2><p>آخر نتائج الفحص مع التشخيص.</p></div><a class="text-link" href="{{ url_for('logs') }}">السجل الكامل</a></div><div class="table-wrap"><table><thead><tr><th>المشروع</th><th>Probe</th><th>النتيجة</th><th>التشخيص</th><th>HTTP</th><th>الزمن</th><th>الوقت</th></tr></thead><tbody>{% for r in results %}<tr><td>{{ r.account_name }}</td><td>{{ r.probe_name }}</td><td><span class="state {{ r.status }}">{{ r.status }}</span></td><td>{{ failure_labels.get(r.failure_category,r.failure_category) }}</td><td>{{ r.http_code or '—' }}</td><td>{{ r.duration_ms }} ms</td><td>{{ r.checked_at }}</td></tr>{% else %}<tr><td colspan="7" class="empty">لا توجد نتائج بعد.</td></tr>{% endfor %}</tbody></table></div></section>
+</main>
+{% endblock %}

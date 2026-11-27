@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Audit Trail | {{ app_name }}{% endblock %}
+{% block body %}
+<header class="topbar"><div><div class="eyebrow">GOVERNANCE & AUDIT</div><h1>Audit Trail</h1><p>سجل مركزي لإجراءات المشغّلين والتغييرات والاختبارات اليدوية.</p></div></header>
+<main class="page-shell">
+<section class="panel">
+  <div class="panel-head"><div><h2>Operator Activity</h2><p>آخر {{ entries|length }} سجل.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Actor</th><th>Action</th><th>Entity</th><th>ID</th><th>Details</th><th>Time</th></tr></thead><tbody>
+    {% for a in entries %}<tr><td>{{ a.actor_email }}</td><td><strong>{{ a.action }}</strong></td><td>{{ a.entity_type }}</td><td>{{ a.entity_id or '—' }}</td><td><code class="audit-details">{{ a.details }}</code></td><td>{{ a.created_at }}</td></tr>{% else %}<tr><td colspan="6" class="empty">لا توجد سجلات Audit.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</main>
+{% endblock %}

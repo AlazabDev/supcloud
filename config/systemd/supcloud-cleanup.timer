@@ -1,0 +1,11 @@
+[Unit]
+Description=Clean expired SupCloud records daily
+
+[Timer]
+OnCalendar=*-*-* 03:25:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=supcloud-cleanup.service
+
+[Install]
+WantedBy=timers.target

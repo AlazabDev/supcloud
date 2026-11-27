@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} | {{ app_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div>
+    <div class="eyebrow">ALAZAB SUPCLOUD</div>
+    <h1>{{ account.name }}</h1>
+    <p>{{ account.project_url }} {% if account.project_ref %}· Ref: <code>{{ account.project_ref }}</code>{% endif %}</p>
+  </div>
+  <div class="top-actions">
+    <span class="badge {{ account.protection_state }}">{{ account.protection_state }}</span>
+    <a class="button ghost" href="{{ url_for('projects') }}"><i data-lucide="arrow-right"></i> رجوع للمشاريع</a>
+  </div>
+</header>
+
+<main class="page-shell">
+  {% include "_flash.html" %}
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <span>آخر فحص</span>
+      <strong>{{ account.last_keepalive_checked_at or "—" }}</strong>
+    </article>
+    <article class="metric-card success">
+      <span>آخر نجاح</span>
+      <strong>{{ account.last_keepalive_success_at or "—" }}</strong>
+    </article>
+    <article class="metric-card">
+      <span>زمن الاستجابة</span>
+      <strong>{{ account.last_keepalive_duration_ms or "—" }} <small>ms</small></strong>
+    </article>
+    <article class="metric-card">
+      <span>HTTP Status</span>
+      <strong>{{ account.last_keepalive_http_code or "—" }}</strong>
+    </article>
+    <article class="metric-card {{ 'danger' if account.last_keepalive_error_category != 'healthy' else 'success' }}">
+      <span>سبب آخر فشل (إن وجد)</span>
+      <strong>{{ error_labels.get(account.last_keepalive_error_category, account.last_keepalive_error_category) }}</strong>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2><i data-lucide="settings"></i> بيانات التشغيل</h2></div></div>
+    <div class="detail-grid">
+      <div><span>URL</span><strong>{{ account.project_url }}</strong></div>
+      <div><span>Project Ref</span><strong>{{ account.project_ref or "—" }}</strong></div>
+      <div><span>جدول Keep-Alive</span><strong>{{ account.keepalive_table }}</strong></div>
+      <div><span>الفاصل الزمني</span><strong>{{ account.keepalive_interval_hours }} ساعة</strong></div>
+      <div><span>الفحص القادم المستحق</span><strong>{{ account.next_keepalive_due_at }}</strong></div>
+      <div><span>مفتاح API</span><strong>{{ "✅ مضبوط" if account.has_api_key else "❌ غير مضبوط" }}</strong></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2><i data-lucide="terminal"></i> إجراءات التشغيل</h2></div></div>
+    <div class="action-grid">
+      <form method="post" action="{{ url_for('check_one', account_id=account.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button primary" type="submit"><i data-lucide="zap"></i> Run Check</button>
+      </form>
+      <form method="post" action="{{ url_for('toggle', account_id=account.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button" type="submit">
+          <i data-lucide="{{ 'pause' if account.is_active else 'play' }}"></i>
+          {{ "Pause Monitoring" if account.is_active else "Resume Monitoring" }}
+        </button>
+      </form>
+      <a class="button" href="{{ url_for('edit_account', account_id=account.id) }}">
+        <i data-lucide="pencil"></i> Edit Configuration
+      </a>
+      <a class="button" href="{{ url_for('edit_account', account_id=account.id) }}#api_key">
+        <i data-lucide="key-round"></i> Rotate Key
+      </a>
+      <form method="post" action="{{ url_for('project_diagnostic', account_id=account.id, mode='credentials') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button ghost" type="submit"><i data-lucide="fingerprint"></i> Test Credentials</button>
+      </form>
+      <form method="post" action="{{ url_for('project_diagnostic', account_id=account.id, mode='rest') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button ghost" type="submit"><i data-lucide="webhook"></i> Test REST</button>
+      </form>
+      <form method="post" action="{{ url_for('project_diagnostic', account_id=account.id, mode='database') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button ghost" type="submit"><i data-lucide="database"></i> Test Database</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2><i data-lucide="history"></i> Recent Jobs</h2></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>الحالة</th><th>المصدر</th><th>محاولات</th><th>طُلب في</th><th>انتهى في</th></tr></thead>
+        <tbody>
+          {% for job in jobs %}
+          <tr>
+            <td>{{ job.id }}</td><td>{{ job.status }}</td><td>{{ job.trigger_source }}</td>
+            <td>{{ job.attempt_count }}/{{ job.max_attempts }}</td><td>{{ job.requested_at }}</td><td>{{ job.finished_at or "—" }}</td>
+          </tr>
+          {% else %}<tr><td colspan="6">لا توجد Jobs بعد.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2><i data-lucide="alert-octagon"></i> Recent Errors / Response History</h2></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الحالة</th><th>سبب الفشل</th><th>HTTP</th><th>زمن الاستجابة</th><th>الوقت</th></tr></thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>{{ "✅" if log.status == "ok" else "❌" }}</td>
+            <td>{{ error_labels.get(log.error_category, log.error_category) }}</td>
+            <td>{{ log.http_code or "—" }}</td>
+            <td>{{ log.duration_ms }} ms</td>
+            <td>{{ log.checked_at }}</td>
+          </tr>
+          {% else %}<tr><td colspan="5">لا توجد سجلات بعد.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2><i data-lucide="siren"></i> Incidents</h2></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الخطورة</th><th>الحالة</th><th>الرسالة</th><th>اكتُشف</th><th>حُلّ</th></tr></thead>
+        <tbody>
+          {% for inc in incidents %}
+          <tr>
+            <td>{{ inc.severity }}</td><td>{{ inc.status }}</td><td>{{ inc.message }}</td>
+            <td>{{ inc.first_detected_at }}</td><td>{{ inc.resolved_at or "—" }}</td>
+          </tr>
+          {% else %}<tr><td colspan="5">لا توجد حوادث مسجلة.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2><i data-lucide="shield-check"></i> Audit Trail</h2></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>المستخدم</th><th>الإجراء</th><th>الوقت</th></tr></thead>
+        <tbody>
+          {% for a in audit_entries %}
+          <tr><td>{{ a.actor_email }}</td><td>{{ a.action }}</td><td>{{ a.created_at }}</td></tr>
+          {% else %}<tr><td colspan="3">لا توجد أحداث تدقيق بعد.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}

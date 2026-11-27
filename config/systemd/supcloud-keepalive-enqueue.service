@@ -1,0 +1,15 @@
+[Unit]
+Description=Queue due SupCloud PostgreSQL-backed keepalive requests
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=supcloud
+Group=supcloud
+WorkingDirectory=/var/www/apps/supcloud
+EnvironmentFile=/etc/supcloud/supcloud.env
+ExecStart=/var/www/apps/supcloud/venv/bin/python -m supcloud.cli enqueue-due --source scheduler
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

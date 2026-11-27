@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} Resources | {{ app_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div>
+    <div class="eyebrow">PROJECT OPERATIONS CONTROL PLANE</div>
+    <h1>{{ project.name }}</h1>
+    <p>{{ project.organization_name or '—' }} · {{ project.project_ref }} · آخر Inventory: {{ project.last_inventory_sync_at or 'لم تتم بعد' }}</p>
+  </div>
+  <div class="top-actions">
+    <form method="post" action="{{ url_for('sync_project_inventory_route', account_id=project.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button accent" type="submit">Sync Full Inventory</button>
+    </form>
+    <form method="post" action="{{ url_for('sync_project_logs_route', account_id=project.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button" type="submit">Sync Unified Logs</button>
+    </form>
+    <a class="button" href="{{ url_for('project_detail', account_id=project.id) }}">Health</a>
+  </div>
+</header>
+
+<main class="page-shell">
+{% include "_flash.html" %}
+
+<section class="kpi-grid fleet-kpis">
+  <article class="kpi"><span>Tables</span><strong>{{ project.table_count }}</strong><small>{{ project.rls_table_count }} RLS</small></article>
+  <article class="kpi"><span>Policies</span><strong>{{ project.policy_count }}</strong><small>RLS policies</small></article>
+  <article class="kpi"><span>Constraints</span><strong>{{ project.constraint_count }}</strong><small>PK / FK / checks</small></article>
+  <article class="kpi"><span>Indexes</span><strong>{{ project.index_count }}</strong><small>database indexes</small></article>
+  <article class="kpi"><span>DB Functions</span><strong>{{ project.db_function_count }}</strong><small>functions / procedures</small></article>
+  <article class="kpi"><span>Triggers</span><strong>{{ project.trigger_count }}</strong><small>user triggers</small></article>
+  <article class="kpi"><span>Auth Users</span><strong>{{ project.auth_user_count }}</strong><small>admin inventory</small></article>
+  <article class="kpi"><span>Edge Functions</span><strong>{{ project.edge_function_count }}</strong><small>deployed functions</small></article>
+  <article class="kpi"><span>Storage Buckets</span><strong>{{ project.storage_bucket_count }}</strong><small>project buckets</small></article>
+  <article class="kpi"><span>Unified Logs</span><strong>{{ project.log_count }}</strong><small>retained events</small></article>
+</section>
+
+<div class="two-col">
+<section class="panel">
+  <div class="panel-head"><div><h2>Database Tables</h2><p>الجداول والـviews والحجم وRLS.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Schema</th><th>Table</th><th>Kind</th><th>Rows</th><th>RLS</th></tr></thead><tbody>
+  {% for t in tables %}<tr><td>{{ t.schema_name }}</td><td>{{ t.table_name }}</td><td>{{ t.relation_kind or '—' }}</td><td>{{ t.estimated_rows or 0 }}</td><td><span class="state {{ 'ok' if t.rls_enabled else 'warning' }}">{{ 'ON' if t.rls_enabled else 'OFF' }}</span></td></tr>{% else %}<tr><td colspan="5" class="empty">لا توجد Tables inventory.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>RLS Policies</h2><p>السياسات الفعلية من pg_policies.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Table</th><th>Policy</th><th>Command</th><th>Roles</th></tr></thead><tbody>
+  {% for p in policies %}<tr><td>{{ p.schema_name }}.{{ p.table_name }}</td><td>{{ p.policy_name }}</td><td>{{ p.command or 'ALL' }}</td><td>{{ p.roles }}</td></tr>{% else %}<tr><td colspan="4" class="empty">لا توجد Policies inventory.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Database Structure</h2><p>Constraints, indexes, functions, triggers and extensions.</p></div></div>
+  <div class="two-col">
+    <div class="table-wrap"><table><thead><tr><th>Constraint</th><th>Table</th><th>Type</th><th>Reference</th></tr></thead><tbody>
+    {% for c in constraints %}<tr><td>{{ c.constraint_name }}</td><td>{{ c.schema_name }}.{{ c.table_name }}</td><td>{{ c.constraint_type }}</td><td>{% if c.referenced_table %}{{ c.referenced_schema }}.{{ c.referenced_table }}{% else %}—{% endif %}</td></tr>{% else %}<tr><td colspan="4" class="empty">No constraints.</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Index</th><th>Table</th><th>Unique</th><th>Primary</th></tr></thead><tbody>
+    {% for i in indexes %}<tr><td>{{ i.index_name }}</td><td>{{ i.schema_name }}.{{ i.table_name }}</td><td>{{ i.is_unique }}</td><td>{{ i.is_primary }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No indexes.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  <div class="two-col">
+    <div class="table-wrap"><table><thead><tr><th>Function</th><th>Language</th><th>Kind</th><th>Security</th></tr></thead><tbody>
+    {% for f in db_functions %}<tr><td>{{ f.schema_name }}.{{ f.function_name }}({{ f.identity_arguments }})</td><td>{{ f.language }}</td><td>{{ f.function_kind }}</td><td>{{ 'DEFINER' if f.security_definer else 'INVOKER' }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No database functions.</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Trigger</th><th>Table</th><th>Enabled</th></tr></thead><tbody>
+    {% for t in triggers %}<tr><td>{{ t.trigger_name }}</td><td>{{ t.schema_name }}.{{ t.table_name }}</td><td>{{ t.enabled or '—' }}</td></tr>{% else %}<tr><td colspan="3" class="empty">No triggers.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  <div class="chips-row">{% for e in extensions %}<span class="chip">{{ e.extension_name }} {{ e.version or '' }}</span>{% else %}<span class="muted">No extension inventory.</span>{% endfor %}</div>
+</section>
+
+<div class="two-col">
+<section class="panel">
+  <div class="panel-head"><div><h2>Storage Buckets</h2><p>مكتشفة عبر Supabase Management API.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Bucket</th><th>Public</th><th>Owner</th><th>Created</th></tr></thead><tbody>
+  {% for b in storage_buckets %}<tr><td>{{ b.name }}</td><td><span class="state {{ 'warning' if b.is_public else 'ok' }}">{{ 'PUBLIC' if b.is_public else 'PRIVATE' }}</span></td><td>{{ b.owner or '—' }}</td><td>{{ b.created_at_remote or '—' }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No buckets or token lacks storage:read.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Realtime Publications</h2><p>الجداول المنشورة فعليًا.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Publication</th><th>Table</th></tr></thead><tbody>
+  {% for r in realtime_tables %}<tr><td>{{ r.publication_name }}</td><td>{{ r.schema_name }}.{{ r.table_name }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No Realtime publication tables.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</div>
+
+<div class="two-col">
+<section class="panel">
+  <div class="panel-head"><div><h2>Edge Functions</h2><p>Version / JWT / deployment status.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Function</th><th>Status</th><th>Version</th><th>JWT</th></tr></thead><tbody>
+  {% for f in edge_functions %}<tr><td>{{ f.name or f.slug }}<small>{{ f.slug }}</small></td><td>{{ f.status or '—' }}</td><td>{{ f.version or '—' }}</td><td>{{ f.verify_jwt }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No Edge Functions or insufficient permissions.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Auth Users</h2><p>تحتاج Project secret/service-role credential بالإضافة إلى Management connection.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Last sign-in</th></tr></thead><tbody>
+  {% for u in auth_users %}<tr><td>{{ u.user_id }}</td><td>{{ u.email or u.phone or '—' }}</td><td>{{ u.role or '—' }}</td><td>{{ u.last_sign_in_at or '—' }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No Auth user inventory.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Unified Supabase Logs</h2><p>Postgres / Auth / API / Realtime / Storage / Edge Functions في stream واحدة. الأخطاء المؤثرة تُحوّل تلقائيًا إلى Incidents.</p></div></div>
+  {% if log_drain_enabled and log_drain_path %}
+  <div class="notice good"><strong>Near-real-time receiver enabled.</strong> Custom HTTP Log Drain endpoint: <code>{{ log_drain_path }}</code> · authentication header: <code>X-SupCloud-Drain-Token</code>. القيمة السرية لا تُعرض في الواجهة.</div>
+  {% else %}
+  <div class="notice warning">Polling يعمل عبر Management API. لتفعيل استقبال Log Drain شبه الفوري اضبط <code>SUPCLOUD_LOG_DRAIN_TOKEN</code> ثم وجّه Custom HTTP Log Drain إلى <code>/api/log-drain/&lt;project-ref&gt;</code> مع header باسم <code>X-SupCloud-Drain-Token</code>.</div>
+  {% endif %}
+  <div class="table-wrap"><table><thead><tr><th>Time</th><th>Source</th><th>Severity</th><th>Message</th></tr></thead><tbody>
+  {% for l in unified_logs %}<tr><td>{{ l.event_timestamp }}</td><td>{{ l.source or '—' }}</td><td><span class="state {{ 'critical' if (l.severity or '')|upper in ['FATAL','PANIC'] else 'warning' if (l.severity or '')|upper == 'ERROR' else 'ok' }}">{{ l.severity or 'INFO' }}</span></td><td class="log-message">{{ l.event_message or '—' }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No unified logs synchronized yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Configuration Drift</h2><p>التغييرات بين Inventory snapshots المتتالية.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Detected</th><th>Resource</th><th>Added</th><th>Removed</th><th>Changed</th></tr></thead><tbody>
+  {% for d in drift_events %}<tr><td>{{ d.detected_at }}</td><td>{{ d.resource_type }}</td><td>{{ d.added_count }}</td><td>{{ d.removed_count }}</td><td>{{ d.changed_count }}</td></tr>{% else %}<tr><td colspan="5" class="empty good">لا يوجد Drift مسجل؛ أول Sync ينشئ baseline بدون Incident.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Service Configuration</h2><p>Auth / Realtime / Storage snapshots بعد إزالة الحقول الحساسة.</p></div></div>
+  <div class="settings-grid resource-config-grid">
+    <article><span>Auth signup disabled</span><strong>{{ service_configs.auth_config.get('disable_signup','—') }}</strong></article>
+    <article><span>Email provider</span><strong>{{ service_configs.auth_config.get('external_email_enabled','—') }}</strong></article>
+    <article><span>Realtime suspended</span><strong>{{ service_configs.realtime_config.get('suspend','—') }}</strong></article>
+    <article><span>Realtime max users</span><strong>{{ service_configs.realtime_config.get('max_concurrent_users','—') }}</strong></article>
+    <article><span>Storage file limit</span><strong>{{ service_configs.storage_config.get('fileSizeLimit','—') }}</strong></article>
+    <article><span>Last Config Sync</span><strong>{{ service_configs.last_synced_at or '—' }}</strong></article>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Guarded Management Actions</h2><p>Write operations are server-gated, allow-listed, audited, and require exact Project Ref confirmation.</p></div></div>
+  {% if management_writes_enabled %}
+  <form method="post" action="{{ url_for('create_management_action_route', account_id=project.id) }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label><span>Action</span><select name="action_type" required>
+      <option value="update_auth_config">Update Auth Config</option>
+      <option value="update_realtime_config">Update Realtime Config</option>
+      <option value="update_storage_config">Update Storage Config</option>
+      <option value="update_edge_function_settings">Update Edge Function Settings</option>
+    </select></label>
+    <label><span>Confirm Project Ref</span><input name="confirm_ref" placeholder="{{ project.project_ref }}" required></label>
+    <label class="wide"><span>Safe JSON Payload</span><textarea name="payload_json" rows="6" required>{"disable_signup": false}</textarea></label>
+    <div class="wide form-actions"><button class="button danger" type="submit">Queue Audited Write Action</button></div>
+  </form>
+  {% else %}
+  <div class="notice warning">Management writes are disabled. Set <code>SUPCLOUD_MANAGEMENT_WRITES_ENABLED=true</code> only when you intentionally want controlled write actions.</div>
+  {% endif %}
+  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Action</th><th>Status</th><th>Requested By</th><th>Requested</th><th>Error</th></tr></thead><tbody>
+  {% for a in management_actions %}<tr><td>#{{ a.id }}</td><td>{{ a.action_type }}</td><td><span class="state {{ a.status }}">{{ a.status }}</span></td><td>{{ a.requested_by }}</td><td>{{ a.requested_at }}</td><td>{{ a.error or '—' }}</td></tr>{% else %}<tr><td colspan="6" class="empty">No management actions.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>Inventory & Operations Jobs</h2></div></div>
+  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Type</th><th>Status</th><th>Attempt</th><th>Requested</th><th>Finished</th><th>Error</th></tr></thead><tbody>
+  {% for j in sync_jobs %}<tr><td>#{{ j.id }}</td><td>{{ j.job_type }}</td><td><span class="state {{ j.status }}">{{ j.status }}</span></td><td>{{ j.attempt_count }}/{{ j.max_attempts }}</td><td>{{ j.requested_at }}</td><td>{{ j.finished_at or '—' }}</td><td>{{ j.error or '—' }}</td></tr>{% else %}<tr><td colspan="7" class="empty">لا توجد Sync Jobs للمشروع.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</main>
+{% endblock %}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Queue SupCloud control-plane inventory and unified log sync jobs
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=supcloud
+Group=supcloud
+WorkingDirectory=/var/www/apps/supcloud
+EnvironmentFile=/etc/supcloud/supcloud.env
+ExecStart=/var/www/apps/supcloud/venv/bin/python -m supcloud.cli enqueue-control-sync --inventory-hours 24 --source control_scheduler
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

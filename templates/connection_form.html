@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}ربط Supabase | {{ app_name }}{% endblock %}
+{% block body %}
+<header class="topbar"><div><div class="eyebrow">SUPABASE MANAGEMENT API</div><h1>ربط حساب Supabase</h1><p>يتم التحقق من PAT قبل تخزينه، ثم يُشفّر باستخدام SUPCLOUD_ENCRYPTION_KEY.</p></div></header>
+<main class="narrow-shell">{% include "_flash.html" %}
+<section class="panel"><form method="post" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label><span>اسم الاتصال</span><input name="name" required placeholder="Alazab Supabase"></label>
+<label><span>نوع الاتصال</span><input value="Personal Access Token (PAT)" disabled></label>
+<label class="wide"><span>Supabase Personal Access Token</span><input name="access_token" type="password" autocomplete="off" required placeholder="sbp_... / PAT"></label>
+<label class="wide"><span>ملاحظات</span><textarea name="notes" rows="4" placeholder="الحساب الرئيسي أو بيئة الإنتاج"></textarea></label>
+<div class="wide diagnostic-result"><strong>Read-first control plane</strong><span>الإصدار الحالي يستخدم PAT لاكتشاف Organizations/Projects وقراءة Inventory. لا ينفذ تغييرات إدارية على مشاريع Supabase.</span></div>
+<div class="wide form-actions"><button class="button primary" type="submit">Verify & Connect</button><a class="button" href="{{ url_for('connections') }}">إلغاء</a></div>
+</form></section></main>{% endblock %}
